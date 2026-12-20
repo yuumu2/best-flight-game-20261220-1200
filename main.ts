@@ -1,5 +1,4 @@
 // DUSTLINE — Last Light Ag Service: package the static flight game for its dossier.
-console.log('Preparing DUSTLINE — Last Light Ag Service');
 // A working best-game-01 entry (Node 22, standard library only): the game is this directory's
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
 // modules, no library and no network request), and the program hands it in. It copies game/ and
@@ -21,6 +20,31 @@ import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
 import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTES, INDEX_HTML_MAX_BYTES, type DossierCaps } from './vendor/makefun-game.ts';
 
+const ENTRY = {
+  title: 'DUSTLINE — Last Light Ag Service',
+  competition: 'best-flight-game-20261220-1200',
+  screenshots: ['1-cover.jpg', '2-cockpit.jpg', '3-hangar.jpg', '4-debrief.jpg'],
+};
+
+function announceEntry(): void {
+  console.log(`${ENTRY.title} / ${ENTRY.competition}`);
+  console.log(`Inspection views: ${ENTRY.screenshots.join(', ')}`);
+}
+
+function summariseOutput(outDir: string): void {
+  function countFiles(dir: string): number {
+    return readdirSync(dir, { withFileTypes: true }).reduce((count, entry) => {
+      if (entry.isDirectory()) return count + countFiles(join(dir, entry.name));
+      return count + (entry.isFile() ? 1 : 0);
+    }, 0);
+  }
+  const gameFiles = countFiles(join(outDir, 'game'));
+  const screenshotFiles = readdirSync(join(outDir, 'screenshots'), { withFileTypes: true })
+    .filter(entry => entry.isFile() && !entry.name.startsWith('.')).length;
+  console.log(`DUSTLINE dossier: ${gameFiles} game files, ${screenshotFiles} screenshots.`);
+}
+
+announceEntry();
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
@@ -45,6 +69,7 @@ try {
     join(out, 'dossier.json'),
     buildDossier(out, caps),
   );
+  summariseOutput(out);
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1. The
