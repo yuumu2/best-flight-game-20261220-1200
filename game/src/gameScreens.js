@@ -1,18 +1,115 @@
-// Manage title, hangar, debrief, and the persistent campaign ledger.
-import {sorties,fields,refits,services} from './campaignData.js';
-export function createGameScreens(root,callbacks={}){
- let saved;try{saved=JSON.parse(localStorage.getItem('dustline-campaign')||'{}');}catch{saved={};}const campaign={money:1800,strikes:0,owned:[],done:[],fuel:.62,hopper:.6,...saved};let screen='TITLE';
- function save(){try{localStorage.setItem('dustline-campaign',JSON.stringify(campaign));}catch{}}
- function button(label,action,disabled=false){const b=document.createElement('button');b.textContent=label;b.disabled=disabled;b.onclick=action;return b;}
- function payout(report){const coverage=report.coverage||0,target=sorties[0].targetCoverage,passed=coverage>=target,contract=report.crashed?0:Math.round(sorties[0].pay*Math.min(1,coverage/target)),bonus=passed&&!report.crashed?40:0,penalty=report.riverHits>5?150:0,radio=report.radioBonus||0;return {passed,contract,bonus,penalty,radio,net:Math.max(0,contract+bonus+radio-penalty)};}
- function show(next,report={}){screen=next;root.replaceChildren();root.className=next.toLowerCase();document.body.dataset.screen=next;if(next==='FLIGHT')return;
- if(next==='TITLE'){root.innerHTML='<div class="title-card"><div class="eyebrow">MORROW M-9 / FIELD OPERATIONS · 1978</div><h1>DUSTLINE</h1><h2>LAST LIGHT AG SERVICE</h2><p>One pilot. One valley. A long day under a low sun.</p><p class="controls">W/S throttle &nbsp; · &nbsp; arrows or A/D fly &nbsp; · &nbsp; B spray &nbsp; · &nbsp; V view<br> P pause &nbsp; · &nbsp; M mute &nbsp; · &nbsp; 1/2 dispatch</p></div>';root.firstChild.append(button('PRESS SPACE TO BEGIN',()=>show('HANGAR')));return;}
- if(next==='HANGAR'){const panel=document.createElement('div');panel.className='hangar-panel';panel.innerHTML=`<div class="eyebrow">LAST LIGHT AG SERVICE / OPERATIONS</div><h1>THE HANGAR</h1><p class="balance">AVAILABLE $${campaign.money} &nbsp; / &nbsp; LICENCE STRIKES ${campaign.strikes}</p><h3>CAMPAIGN LEDGER <span>12 ASSIGNMENTS</span></h3>`;const ledger=document.createElement('div');ledger.className='ledger';const nextId=sorties.find(s=>!campaign.done.includes(s.id))?.id||1;sorties.forEach((s,i)=>{const field=fields.find(f=>f.id===s.field),row=document.createElement('div');row.className='ledger-row'+(s.id===nextId?' selected':'');row.textContent=`${String(i+1).padStart(2,'0')}  ${field.name.toUpperCase()} · ${s.tag} · ${s.targetCoverage}% / $${s.pay} ${campaign.done.includes(s.id)?'✓':''}`;ledger.append(row);});panel.append(ledger);const upgrades=document.createElement('div');upgrades.innerHTML='<h3>AIRCRAFT REFITS <span>M-9 FIELDHAND</span></h3>';const grid=document.createElement('div');grid.className='refit-grid';refits.forEach(r=>{const owned=campaign.owned.includes(r.id),b=button(`${r.name}\n${owned?'OWNED':'$'+r.price}`,()=>{if(!campaign.owned.includes(r.id)&&campaign.money>=r.price){campaign.money-=r.price;campaign.owned.push(r.id);save();show('HANGAR');}},owned||campaign.money<r.price);const effect=document.createElement('small');effect.textContent=r.effectText;b.append(effect);b.title=r.modelNote;grid.append(b);});upgrades.append(grid);panel.append(upgrades);const actions=document.createElement('div');actions.className='actions';services.slice(0,2).forEach(service=>{const key=service.id==='fuel'?'fuel':'hopper';actions.append(button(`${service.name} $${service.price} · ${key.toUpperCase()} ${Math.round(campaign[key]*100)}%`,()=>{if(campaign.money>=service.price){campaign.money-=service.price;campaign[key]=1;save();callbacks.service?.(service);show('HANGAR');}},campaign.money<service.price));});actions.append(button('LAUNCH SORTIE 01  →',()=>{show('FLIGHT');callbacks.launch?.();}));panel.append(actions);root.append(panel);return;}
- if(next==='DEBRIEF'){const panel=document.createElement('div');panel.className='debrief-panel';const cov=report.coverage||0,river=report.riverHits||0,result=payout(report),field=fields.find(f=>f.id===sorties[0].field);panel.innerHTML=`<div class="eyebrow">${field.name.toUpperCase()} / SORTIE 01 · WILLOW BEND</div><h1>FLIGHT DEBRIEF</h1><div class="debrief-grid"><div><h3>COVERAGE ${Math.round(cov)}% / ${sorties[0].targetCoverage}% TARGET</h3><canvas id="coverage-map" width="320" height="230"></canvas><p>RED HATCH = MISSED GROUND</p></div><div><h3>ALTITUDE / BOOM TRACE</h3><canvas id="trace" width="320" height="110"></canvas><p>— ALT · ▪ BOOM · ▪ GUST</p><h3>TOUCHDOWN</h3><p>Sink ${(report.sink||0).toFixed(1)} m/s &nbsp; / &nbsp; Stop ${(report.stop||0).toFixed(0)} m</p><h3>PAY SLIP</h3><p>Contract &nbsp; $${result.contract}<br>Coverage bonus &nbsp; +$${result.bonus}<br>River penalty &nbsp; −$${result.penalty}${result.radio?`<br>Dispatch bonus &nbsp; +$${result.radio}`:''}<br><b>NET &nbsp; $${result.net}</b></p><div class="stamp">${river>5?'RIVER STRIKE':result.passed?'CLEAN':'SHORT COVERAGE'}</div></div></div><p class="coach">${river>5?'Give the protected bank more room on the next pass.':result.passed?'Keep the boom low and make each pass count.':'Cover the missed ground before returning to the strip.'}</p>`;panel.append(button('SPACE  /  RETURN TO HANGAR',()=>show('HANGAR')));root.append(panel);
- const map=panel.querySelector('#coverage-map').getContext('2d');for(let y=0;y<96;y++)for(let x=0;x<96;x++){const hit=report.cells?.[y*96+x];map.fillStyle=hit?'#9ab88c':'#5d4538';map.fillRect(x*320/96,y*230/96,4,3);if(!hit&&(x+y)%7===0){map.fillStyle='#d36955';map.fillRect(x*320/96,y*230/96,3,2);}}map.fillStyle='rgba(49,83,61,.42)';for(let x=10;x<96;x+=10)for(let y=0;y<96;y++)if(report.cells?.[y*96+x])map.fillRect(x*320/96,y*230/96,1,3);map.fillStyle='#4f7f7c';map.fillRect(307,0,13,230);map.strokeStyle='#dcc795';for(let y=0;y<240;y+=10){map.beginPath();map.moveTo(294,y);map.lineTo(307,y-9);map.stroke();}
- const graph=panel.querySelector('#trace').getContext('2d'),left=34,right=316,top=10,bottom=99,ftY=ft=>bottom-ft/32*(bottom-top);graph.fillStyle='#1d2822';graph.fillRect(0,0,320,110);graph.fillStyle='rgba(112,160,99,.30)';graph.fillRect(left,ftY(16),right-left,ftY(12)-ftY(16));graph.font='9px sans-serif';graph.textAlign='right';graph.fillStyle='#ddcfaa';[0,16,32].forEach(ft=>graph.fillText(`${ft} FT`,left-4,ftY(ft)+3));graph.strokeStyle='#d9ba6c';graph.beginPath();const trace=report.trace||[];trace.forEach((p,i)=>{const x=left+i/Math.max(1,trace.length-1)*(right-left),y=ftY(Math.min(32,p.alt*3.28084));if(i)graph.lineTo(x,y);else graph.moveTo(x,y);});graph.stroke();trace.forEach((p,i)=>{const x=left+i/Math.max(1,trace.length-1)*(right-left);if(p.boom){graph.fillStyle='#90bd83';graph.fillRect(x,102,3,5);}if(p.gust){graph.fillStyle='#d18e5b';graph.fillRect(x,0,2,8);}});}
- }
- function finish(report){campaign.money+=payout(report).net;if(report.riverHits>5)campaign.strikes++;if(!campaign.done.includes(1))campaign.done.push(1);if(report.fuel!=null)campaign.fuel=report.fuel;if(report.hopper!=null)campaign.hopper=report.hopper;save();show('DEBRIEF',report);}
- function confirm(){if(screen==='TITLE'||screen==='DEBRIEF')show('HANGAR');}
- return {show,finish,confirm,campaign,get screen(){return screen;}};
+// Present dispatch selection, workshop purchases and flight reports.
+import {refits,services,feats} from './campaignData.js';
+import {jobs,settlement} from './campaignLedger.js';
+
+export function createGameScreens(root,ledger,launch,fit){
+  const state=ledger.state;
+  let screen,selected=ledger.next();
+  function button(label,action,disabled=false){
+    const b=document.createElement('button');
+    b.textContent=label;b.disabled=disabled;b.onclick=action;return b;
+  }
+  function enter(name){
+    screen=name;root.replaceChildren();root.className=name.toLowerCase();document.body.dataset.screen=name;
+  }
+  function title(){
+    enter('TITLE');
+    root.innerHTML='<div class="title-card"><div class="eyebrow">MORROW M-9 / FIELD OPERATIONS · 1978</div><h1>DUSTLINE</h1><h2>LAST LIGHT AG SERVICE</h2><p>One pilot. One valley. A long day under a low sun.</p><p class="controls">W/S throttle · ↓ climb · ↑ descend · A/D or ←/→ roll<br>B spray · V view · P pause · M mute · 1/2 dispatch</p></div>';
+    root.firstChild.append(button('PRESS SPACE TO BEGIN',()=>hangar()));
+  }
+  function hangar(job=ledger.next()){
+    enter('HANGAR');selected=job;
+    root.innerHTML=`<section class="hangar-panel"><div class="eyebrow">LAST LIGHT AG SERVICE / OPERATIONS</div>
+      <h1>THE HANGAR</h1><p class="balance">AVAILABLE $${state.money} · LICENCE STRIKES ${state.strikes} · FEATS ${state.earned.length}/${feats.length}</p>
+      <h3>CAMPAIGN LEDGER <span>${state.done.length} / ${jobs.length} COMPLETE</span></h3>
+      <div class="ledger"></div><p class="assignment"></p>
+      <h3>AIRCRAFT REFITS <span>M-9 FIELDHAND</span></h3><div class="refit-grid"></div><div class="actions"></div></section>`;
+    const panel=root.firstChild,rows=panel.querySelector('.ledger'),actions=panel.querySelector('.actions');
+    const go=button('',()=>{enter('FLIGHT');launch(selected);});
+    function select(item){
+      selected=item;
+      [...rows.children].forEach((row,i)=>{
+        row.classList.toggle('selected',jobs[i]===item);
+        row.setAttribute('aria-pressed',String(jobs[i]===item));
+      });
+      panel.querySelector('.assignment').textContent=[
+        item.valley.name,item.field.crop,item.field.hazardType,item.windBase.toFixed(1)+' m/s',item.targetCoverage+'% target'
+      ].join(' · ').toUpperCase();
+      go.textContent='LAUNCH SORTIE '+item.number+' → '+item.field.name.toUpperCase();
+    }
+    for(const item of jobs){
+      const row=button(item.number+'  '+item.field.name.toUpperCase()+' · '+item.targetCoverage+'% / $'+item.pay+(state.done.includes(item.id)?' ✓':''),()=>select(item));
+      row.className='ledger-row';
+      const tag=document.createElement('small');
+      tag.textContent=item.field.hazardType.toUpperCase()+' · '+item.valley.name;
+      row.append(tag);rows.append(row);
+    }
+    function purchase(item){
+      const scroll=panel.scrollTop;
+      ledger.buy(item);fit(state.owned);hangar(selected);
+      root.firstChild.scrollTop=scroll;
+    }
+    for(const item of refits){
+      const owned=state.owned.includes(item.id);
+      const card=button(item.name+'\n'+(owned?'OWNED':'$'+item.price),()=>purchase(item),owned||state.money<item.price);
+      card.title=item.modelNote;
+      const effect=document.createElement('small');effect.textContent=item.effectText;card.append(effect);
+      panel.querySelector('.refit-grid').append(card);
+    }
+    for(const item of services){
+      if(item.id==='repair'&&state.condition>=1){
+        actions.append(button('AIRFRAME OK',null,true));
+        continue;
+      }
+      const key={fuel:'fuel',chemical:'hopper',repair:'condition'}[item.id];
+      const level=key.toUpperCase()+' '+Math.round(state[key]*100)+'%';
+      actions.append(button(item.name+' $'+item.price+'\n'+level,()=>purchase(item),state.money<item.price));
+    }
+    actions.append(go);select(job);
+  }
+  function debrief(job,r){
+    enter('DEBRIEF');
+    const bill=settlement(job,r);
+    const stamp=r.crashed?'CRASH':bill.penalty?'RIVER STRIKE':bill.passed?'CLEAN':'SHORT COVERAGE';
+    root.innerHTML=`<section class="debrief-panel">
+      <div class="eyebrow">${job.field.name} / SORTIE ${job.number} · ${job.valley.name} · ${job.field.crop} · ${job.field.hazardType}</div>
+      <h1>FLIGHT DEBRIEF</h1><div class="debrief-grid"><div>
+      <h3>COVERAGE ${Math.round(r.coverage)}% / ${job.targetCoverage}% TARGET</h3>
+      <canvas width="320" height="230"></canvas><p>RED HATCH = MISSED GROUND</p>
+      <h3>FEATS EARNED</h3><p>${r.earned?.join(' · ')||'None this flight'}</p></div>
+      <div><h3>ALTITUDE / BOOM TRACE</h3><canvas width="320" height="110"></canvas>
+      <p>— ALT · ▪ BOOM · ▪ GUST</p><h3>TOUCHDOWN</h3>
+      <p>Sink ${r.sink.toFixed(1)} m/s · Stop ${r.stop.toFixed(0)} m</p>
+      <h3>PAY SLIP</h3><p>Contract $${bill.contract}<br>Coverage bonus +$${bill.bonus}
+      <br>River penalty −$${bill.penalty}${bill.radio?'<br>Dispatch bonus +$'+bill.radio:''}
+      <br><b>NET $${bill.net}</b></p><div class="stamp">${stamp}</div></div></div>
+      <p class="coach">${r.crashed?'Pull up earlier and leave room for obstacles.':bill.penalty?'Give the protected bank more room.':bill.passed?'Keep the boom low and make each pass count.':'Cover the missed ground before returning to the strip.'}</p></section>`;
+    const [map,graph]=Array.from(root.querySelectorAll('canvas'),el=>el.getContext('2d'));
+    for(let y=0;y<96;y++)for(let x=0;x<96;x++){
+      const hit=r.cells[y*96+x],u=x*320/96,v=y*230/96;
+      map.fillStyle=hit?'#9ab88c':'#5d4538';map.fillRect(u,v,4,3);
+      if(hit&&x%10===0){map.fillStyle='#72926c';map.fillRect(u,v,1,3);}
+      if(!hit&&(x+y)%7===0){map.fillStyle='#d36955';map.fillRect(u,v,3,2);}
+    }
+    map.fillStyle='#4f7f7c';map.fillRect(307,0,13,230);map.strokeStyle='#dcc795';
+    for(let y=0;y<240;y+=10){map.beginPath();map.moveTo(294,y);map.lineTo(307,y-9);map.stroke();}
+    const ftY=ft=>99-ft/32*89;
+    graph.fillStyle='#1d2822';graph.fillRect(0,0,320,110);
+    graph.fillStyle='#364f37';graph.fillRect(34,ftY(16),282,ftY(12)-ftY(16));
+    graph.font='9px sans-serif';graph.textAlign='right';graph.fillStyle='#ddcfaa';
+    for(const ft of [0,16,32])graph.fillText(ft+' FT',30,ftY(ft)+3);
+    graph.strokeStyle='#d9ba6c';graph.beginPath();
+    r.trace.forEach((p,i)=>{
+      const x=34+i/Math.max(1,r.trace.length-1)*282,y=ftY(Math.min(32,p.alt*3.28084));
+      if(i)graph.lineTo(x,y);else graph.moveTo(x,y);
+      if(p.boom){graph.fillStyle='#90bd83';graph.fillRect(x,102,3,5);}
+      if(p.gust){graph.fillStyle='#d18e5b';graph.fillRect(x,0,2,8);}
+    });
+    graph.stroke();root.firstChild.append(button('SPACE / RETURN TO HANGAR',()=>hangar()));
+  }
+  function confirm(){
+    if(screen==='TITLE'||screen==='DEBRIEF')hangar();
+    else if(screen==='HANGAR'&&root.contains(document.activeElement))document.activeElement.click();
+  }
+  return {title,hangar,debrief,confirm,fly:()=>enter('FLIGHT'),get screen(){return screen;}};
 }

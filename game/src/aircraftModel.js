@@ -79,9 +79,24 @@ export function buildMorrowM9() {
   rod([0,1.10,3.5],[0,.28,3.82],.035,.025,metal);
   const tailwheel=add(new THREE.CylinderGeometry(.13,.13,.11,20),rubber);tailwheel.rotation.z=Math.PI/2;tailwheel.position.set(0,.14,3.83);
   // Spray boom and eighteen down-aft nozzles.
+  const boomStart=group.children.length;
   rod([-5.05,.66,.63],[5.05,.66,.63],.035,.035,metal);
   for(let i=0;i<18;i++){const x=-4.75+i*9.5/17;rod([x,.67,.62],[x,.55,.75],.028,.016,dark);const nozzle=add(new THREE.ConeGeometry(.035,.11,8),metal);nozzle.rotation.x=-.5;nozzle.position.set(x,.52,.77);boomNozzles.push(nozzle);}
   for(const side of [-1,1])rod([side*2.8,1.1,.28],[side*2.8,.67,.63],.022,.022,metal);
+  const boom=new THREE.Group();
+  boom.add(...group.children.slice(boomStart));group.add(boom);
+  const braces=[-1,1].map(side=>rod([side*.55,.96,.1],[side*4,.66,.63],.023,.023,metal,boom));
+  const fairing=sphere(0,2.13,-1.78,.43,.29,.81,yellow);
+  const nozzleMetal=metal.clone();
+  function fit(owned){
+    boom.scale.x=(owned.includes('boom-wide')?1.2:1)*(owned.includes('boom-short')?.82:1);
+    braces.forEach(brace=>brace.visible=owned.includes('boom-braced'));
+    fairing.visible=owned.includes('hopper-large');
+    const colors={'nozzle-coarse':'#cc983d','nozzle-fine':'#e6e9ed','nozzle-metered':'#39a862'};
+    nozzleMetal.color.set(colors[owned.findLast(id=>colors[id])]??COLOR.metal);
+    boomNozzles.forEach(nozzle=>nozzle.material=nozzleMetal);
+  }
+  fit([]);
   rod([0,.95,.15],[0,.67,.35],.07,.05,dark);
 
   // Tail surfaces use the same airfoil loft, with separately drawn hinges.
@@ -94,5 +109,5 @@ export function buildMorrowM9() {
   rod([0,1.25,3.92],[0,2.76,3.85],.012,.012,dark);
   rod([0,2.36,-.65],[0,2.87,3.63],.008,.008,metal);
   group.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});blur.castShadow=false;blur.receiveShadow=false;
-  return {group,propeller,boomNozzles};
+  return {group,propeller,boomNozzles,fit};
 }

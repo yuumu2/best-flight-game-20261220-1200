@@ -10,10 +10,11 @@ export function createFlight(options={}) {
     const target=12+state.throttle*39;state.speed+=(target-state.speed)*dt*.15-state.pitch*dt*5;state.speed=Math.max(0,state.speed);
     state.heading+=Math.sin(state.roll)*dt*(state.speed/35)*.5;
     const lift=Math.max(0,Math.min(1,(state.speed-19)/12));let vertical=state.pitch*state.speed*(1-.35*load)*lift-Math.max(0,24-state.speed)*.3;
+    if(vertical>0)vertical*=options.climbMultiplier??1;
     if(state.landed&&state.speed<26)vertical=0;state.verticalSpeed=vertical;
     state.position.x+=-Math.sin(state.heading)*state.speed*dt;state.position.z+=-Math.cos(state.heading)*state.speed*dt;state.position.y+=vertical*dt;
     const floor=heightAt(state.position.x,state.position.z)+1;
-    if(state.position.y<=floor){state.position.y=floor;if(!state.landed){const sink=Math.max(0,-vertical);if(sink>12){state.crashed=true;state.landingQuality=0;}else if(onStrip(state.position.x,state.position.z)&&sink<3.5&&state.speed<40){state.landed=true;state.landingQuality=Math.max(.5,1-sink/7);}else{state.landingQuality=Math.max(0,state.landingQuality-.25);state.pitch=Math.max(state.pitch,.1);state.position.y+=.08;state.verticalSpeed=Math.max(1,sink*.25);}}else state.landed=true;}else state.landed=false;
+    if(state.position.y<=floor){state.position.y=floor;if(!state.landed){const sink=Math.max(0,-vertical);if(sink>12*(options.durabilityMultiplier??1)){state.crashed=true;state.landingQuality=0;}else if(onStrip(state.position.x,state.position.z)&&sink<3.5&&state.speed<40){state.landed=true;state.landingQuality=Math.max(.5,1-sink/7);}else{state.landingQuality=Math.max(0,state.landingQuality-.25);state.pitch=Math.max(state.pitch,.1);state.position.y+=.08;state.verticalSpeed=Math.max(1,sink*.25);}}else state.landed=true;}else state.landed=false;
     return state;
   }
   function setLoad(value){load=THREEClamp(value,0,1);}return {state,step,setLoad,onStrip};
