@@ -5,13 +5,16 @@ const regions={
   willow:[0,0,160,260,0,13,32,'#8d8a58','#527342','#b8a04f','#49392c'],
   red:[40,-70,138,285,.32,8,62,'#ac6f49','#86813b','#daaa62','#683a29'],
   orchard:[-12,55,185,210,-.38,18,43,'#70804b','#356751','#cba748','#384528'],
-  high:[55,20,145,315,.53,11,76,'#70878a','#477470','#b4a465','#384342']
+  high:[55,20,145,315,.53,11,76,'#70878a','#477470','#b4a465','#384342'],
+  cinder:[22,-40,174,248,-.28,6,91,'#bdb3a5','#807d52','#dca766','#534845'],
+  mirror:[-5,42,155,286,.12,16,19,'#738d79','#296553','#c6b76d','#304743']
 };
 
 export function buildWorld(scene,valley,field){
   const [cx,cz,w,d,angle,bend,ridge,earth,green,gold,soil]=regions[valley.id];
   const variant=(Number(field.id.split('-')[1])-1)/2;
   const centre={x:cx+variant*14,z:cz-variant*22},heading=angle+variant*.09;
+  if(variant>=3)centre.x-=72;
   const size={x:w-variant*8,z:d+variant*10},hazard=field.hazardType;
   const strip={centre:{x:-190,z:30},heading:0,length:200,width:20};
   const c=Math.cos(heading),s=Math.sin(heading);
@@ -57,7 +60,8 @@ export function buildWorld(scene,valley,field){
     const p=world(x,z);
     points.push(p);banks.push({x,z,y:heightAt(p.x,p.z)});
   }
-  for(const [width,color,y] of [[40,'#b7b091',.07],[23,'#527977',.09]]){
+  const marsh=valley.id==='mirror';
+  for(const [width,color,y] of [[40,marsh?'#c6ba8b':'#b7b091',.07],[23,marsh?'#83b1aa':'#527977',.09]]){
     const vertices=[],indices=[];
     banks.forEach((p,i)=>{
       vertices.push(p.x-width/2,p.y+y,p.z,p.x+width/2,p.y+y,p.z);
@@ -94,7 +98,8 @@ export function buildWorld(scene,valley,field){
     for(let i=-120;i<=120;i+=10)plane(farm,i,end-10,5,.35,'#ecd69d',.17);
   }
   const trees=[];
-  for(let i=-19;i<=19;i++)for(const side of [-1,1])trees.push({x:side*286,z:i*20});
+  const spacing=valley.id==='cinder'?4:1;
+  for(let i=-19;i<=19;i+=spacing)for(const side of [-1,1])trees.push({x:side*286,z:i*20});
   if(hazard==='trees')for(let x=-edge;x<=edge;x+=6)trees.push(world(x,end-6));
   for(const [geometry,color,offset] of [[new THREE.CylinderGeometry(.35,.5,5,6),'#5a4935',2.5],
     [new THREE.ConeGeometry(3.1,11,7),green,9]]){
@@ -118,7 +123,9 @@ export function buildWorld(scene,valley,field){
   scene.add(sun,new THREE.HemisphereLight('#d5e3df','#7b6749',1.6));
   const sky=document.createElement('canvas');sky.width=4;sky.height=256;
   const ctx=sky.getContext('2d'),gradient=ctx.createLinearGradient(0,0,0,256);
-  gradient.addColorStop(0,'#819da7');gradient.addColorStop(1,'#e9c597');
+  gradient.addColorStop(0,marsh?'#6c919d':'#819da7');
+  if(marsh)gradient.addColorStop(.52,'#ffe4b0');
+  gradient.addColorStop(1,marsh?'#f4b17a':'#e9c597');
   ctx.fillStyle=gradient;ctx.fillRect(0,0,4,256);
   scene.background=new THREE.CanvasTexture(sky);scene.background.colorSpace=THREE.SRGBColorSpace;
   scene.fog=new THREE.Fog('#d8b991',500,1200);

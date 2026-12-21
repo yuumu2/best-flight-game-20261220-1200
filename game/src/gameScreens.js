@@ -1,5 +1,5 @@
 // Present dispatch selection, workshop purchases and flight reports.
-import {refits,services,feats} from './campaignData.js';
+import {refits,services,feats,fields,valleys} from './campaignData.js';
 import {jobs,settlement} from './campaignLedger.js';
 
 export function createGameScreens(root,ledger,launch,fit){
@@ -21,18 +21,28 @@ export function createGameScreens(root,ledger,launch,fit){
     enter('HANGAR');selected=job;
     root.innerHTML=`<section class="hangar-panel"><div class="eyebrow">LAST LIGHT AG SERVICE / OPERATIONS</div>
       <h1>THE HANGAR</h1>
-      <p class="census">12 SORTIES · 4 VALLEYS · 24 FIELDS · 9 REFITS · 24 FEATS</p>
+      <p class="census">${jobs.length} SORTIES · ${valleys.length} VALLEYS · ${fields.length} FIELDS · ${refits.length} REFITS · ${feats.length} FEATS</p>
       <p class="balance">AVAILABLE $${state.money} · LICENCE STRIKES ${state.strikes} · FEATS ${state.earned.length}/${feats.length}</p>
       <h3>CAMPAIGN LEDGER <span>${state.done.length} / ${jobs.length} COMPLETE</span></h3>
-      <div class="ledger"></div><p class="assignment"></p>
+      <div class="ledger"></div><div class="layouts" aria-label="Field selection"></div><p class="assignment"></p>
       <h3>AIRCRAFT REFITS <span>${state.owned.length} / ${refits.length} OWNED · M-9 FIELDHAND</span></h3><div class="refit-grid"></div><div class="actions"></div></section>`;
     const panel=root.firstChild,rows=panel.querySelector('.ledger'),actions=panel.querySelector('.actions');
     const go=button('',()=>{enter('FLIGHT');launch(selected);});
+    const layouts=panel.querySelector('.layouts');
+    const choices=Array.from({length:2},(_,i)=>button('',()=>{
+      select({...selected,field:selected.layouts[i]});
+    }));
+    layouts.append(...choices);
     function select(item){
       selected=item;
+      choices.forEach((b,i)=>{
+        const field=item.layouts[i];
+        b.textContent=field.name+' · '+field.hazardType.toUpperCase();
+        b.setAttribute('aria-pressed',String(field.id===item.field.id));
+      });
       [...rows.children].forEach((row,i)=>{
-        row.classList.toggle('selected',jobs[i]===item);
-        row.setAttribute('aria-pressed',String(jobs[i]===item));
+        row.classList.toggle('selected',jobs[i].id===item.id);
+        row.setAttribute('aria-pressed',String(jobs[i].id===item.id));
       });
       panel.querySelector('.assignment').textContent=[
         item.valley.name,item.field.crop,item.field.hazardType,item.windBase.toFixed(1)+' m/s',item.targetCoverage+'% target'
@@ -40,10 +50,11 @@ export function createGameScreens(root,ledger,launch,fit){
       go.textContent='LAUNCH SORTIE '+item.number+' → '+item.field.name.toUpperCase();
     }
     for(const item of jobs){
-      const row=button(item.number+'  '+item.field.name.toUpperCase()+' · '+item.targetCoverage+'% / $'+item.pay+(state.done.includes(item.id)?' ✓':''),()=>select(item));
+      const title=item.id>12?item.name:item.field.name;
+      const row=button(item.number+'  '+title.toUpperCase()+' · '+item.targetCoverage+'% / $'+item.pay+(state.done.includes(item.id)?' ✓':''),()=>select(item));
       row.className='ledger-row';
       const tag=document.createElement('small');
-      tag.textContent=item.field.hazardType.toUpperCase()+' · '+item.valley.name;
+      tag.textContent=item.valley.name+' · '+item.layouts.map(f=>f.hazardType).join(' / ');
       row.append(tag);rows.append(row);
     }
     function purchase(item){
@@ -68,6 +79,8 @@ export function createGameScreens(root,ledger,launch,fit){
       actions.append(button(item.name+' $'+item.price+'\n'+level,()=>purchase(item),state.money<item.price));
     }
     actions.append(go);select(job);
+    const current=rows.querySelector('.selected');
+    if(current)rows.scrollTop=current.offsetTop-rows.offsetTop;
   }
   function debrief(job,r){
     enter('DEBRIEF');

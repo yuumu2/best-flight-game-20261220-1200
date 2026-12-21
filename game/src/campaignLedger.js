@@ -1,9 +1,12 @@
 // Resolve assignments, combine installed equipment and settle campaign accounts.
 import {sorties,fields,valleys,refits,feats,services} from './campaignData.js';
 
-export const jobs=sorties.map(s=>({...s,number:String(s.id).padStart(2,'0'),
-  field:fields.find(f=>f.id===s.field),valley:valleys.find(v=>v.id===s.valley),
-  bonus:Math.round(s.pay/6)}));
+export const jobs=sorties.map(s=>{
+  const index=fields.findIndex(f=>f.id===s.field);
+  const layouts=fields.slice(index,index+2);
+  return {...s,number:String(s.id).padStart(2,'0'),layouts,field:layouts[0],
+    valley:valleys.find(v=>v.id===s.valley),bonus:Math.round(s.pay/6)};
+});
 
 export function equipment(owned){
   const effects={swathMultiplier:1,driftMultiplier:1,capacityMultiplier:1,
@@ -55,7 +58,7 @@ export function createLedger(staged=false){
     const checks={
       'First Light':state.done.includes(1),'Clean Sweep':r?.coverage>=95,
       'No Waste':treated&&!r.crashed&&r.overlap<5,'Dry Banks':clean,
-      'Soft Touch':r?.landed&&r.sink<1.5&&r.quality>=.75,'Full Ledger':n===jobs.length,
+      'Soft Touch':r?.landed&&r.sink<1.5&&r.quality>=.75,'Full Ledger':jobs.slice(0,12).every(j=>state.done.includes(j.id)),
       'River Reader':passed&&clean&&job.field.hazardType==='river',
       'Wind Whisperer':passed&&job.windBase>=4,'Thread the Wire':r?.clearedWire,
       'Early Bird':n>=3,'Halfway Home':n>=6,'Long Haul':n>=9,
@@ -65,7 +68,19 @@ export function createLedger(staged=false){
       'Patchwork':valleys.every(v=>state.treated.includes(v.id)),
       'Green Thumb':treated&&job.field.crop==='lucerne','Golden Acre':treated&&job.field.crop==='wheat',
       'Working Pilot':state.earnings>=5000,'Veteran':state.earnings>=10000,
-      'Last Light':state.done.includes(jobs.at(-1).id)
+      'Last Light':state.done.includes(jobs.at(-1).id),
+      'Even Coat':passed&&r.coverage>=92,
+      'Fine Finish':passed&&r.coverage>=98,
+      'Ash Keeper':passed&&clean&&job.valley.id==='cinder',
+      'Reed Keeper':passed&&clean&&job.valley.id==='mirror',
+      'Valley Regular':passed&&jobs.filter(j=>j.valley===job.valley).every(j=>state.done.includes(j.id)),
+      'Six Horizons':passed&&valleys.every(v=>jobs.some(j=>j.valley===v&&state.done.includes(j.id))),
+      'Second Shift':passed&&n>=18,
+      'Closing Time':passed&&jobs.every(j=>state.done.includes(j.id)),
+      'Reserve Tank':passed&&r.fuel>=.25,
+      'Feather Landing':passed&&r.landed&&r.sink<1,
+      'Gust Rider':passed&&job.gustLevel>=3,
+      'Custom Shop':passed&&refits.every(item=>state.owned.includes(item.id))
     };
     const earned=feats.filter(f=>checks[f.name]&&!state.earned.includes(f.name)).map(f=>f.name);
     state.earned.push(...earned);
