@@ -20,8 +20,9 @@ export function createGameScreens(root,ledger,launch,fit){
   function hangar(job=ledger.next()){
     enter('HANGAR');selected=job;
     root.innerHTML=`<section class="hangar-panel"><div class="eyebrow">LAST LIGHT AG SERVICE / OPERATIONS</div>
-      <h1>THE HANGAR</h1><p class="balance">AVAILABLE $${state.money} · LICENCE STRIKES ${state.strikes} · FEATS ${state.earned.length}/${feats.length}</p>
-      <p class="balance">12 SORTIES · 4 VALLEYS · 24 FIELDS · 9 REFITS · 24 FEATS</p>
+      <h1>THE HANGAR</h1>
+      <p class="census">12 SORTIES · 4 VALLEYS · 24 FIELDS · 9 REFITS · 24 FEATS</p>
+      <p class="balance">AVAILABLE $${state.money} · LICENCE STRIKES ${state.strikes} · FEATS ${state.earned.length}/${feats.length}</p>
       <h3>CAMPAIGN LEDGER <span>${state.done.length} / ${jobs.length} COMPLETE</span></h3>
       <div class="ledger"></div><p class="assignment"></p>
       <h3>AIRCRAFT REFITS <span>${state.owned.length} / ${refits.length} OWNED · M-9 FIELDHAND</span></h3><div class="refit-grid"></div><div class="actions"></div></section>`;
@@ -75,15 +76,15 @@ export function createGameScreens(root,ledger,launch,fit){
     root.innerHTML=`<section class="debrief-panel">
       <div class="eyebrow">${job.field.name} / SORTIE ${job.number} · ${job.valley.name} · ${job.field.crop} · ${job.field.hazardType}</div>
       <h1>FLIGHT DEBRIEF</h1><div class="debrief-grid"><div>
-      <h3>COVERAGE ${Math.round(r.coverage)}% / ${job.targetCoverage}% TARGET</h3>
+      <h3 class="coverage-total"><strong>COVERAGE ${Math.round(r.coverage)}%</strong> / ${job.targetCoverage}% TARGET</h3>
       <canvas width="320" height="230"></canvas><p>RED HATCH = MISSED GROUND</p>
-      <h3>FEATS EARNED</h3><p>${r.earned?.join(' · ')||'None this flight'}</p></div>
+      <h3>FEATS EARNED</h3><p class="earned-names">${r.earned?.join(' · ')||'None this flight'}</p></div>
       <div><h3>ALTITUDE / BOOM TRACE</h3><canvas width="320" height="110"></canvas>
-      <p><span style="color:#d9ba6c">— ALT</span> · <span style="color:#90bd83">▪ BOOM</span> · <span style="color:#d18e5b">▪ GUST</span></p><h3>TOUCHDOWN</h3>
+      <p class="trace-key"><span style="color:#ffe39a">— ALT</span> · <span style="color:#b9eea5">▪ BOOM</span> · <span style="color:#ffb85b">▪ GUST</span></p><h3>TOUCHDOWN</h3>
       <p>Sink ${r.sink.toFixed(1)} m/s · Stop ${r.stop.toFixed(0)} m</p>
       <h3>PAY SLIP</h3><p>Contract $${bill.contract}<br>Coverage bonus +$${bill.bonus}
       <br>River penalty −$${bill.penalty}${bill.radio?'<br>Dispatch bonus +$'+bill.radio:''}
-      <br><b>NET $${bill.net}</b></p><div class="stamp">${stamp}</div></div></div>
+      <br><b class="net-pay">NET $${bill.net}</b></p><div class="stamp">${stamp}</div></div></div>
       <p class="coach">${r.crashed?'Pull up earlier and leave room for obstacles.':bill.penalty?'Give the protected bank more room.':bill.passed?'Keep the boom low and make each pass count.':'Cover the missed ground before returning to the strip.'}</p></section>`;
     const [map,graph]=Array.from(root.querySelectorAll('canvas'),el=>el.getContext('2d'));
     for(let y=0;y<96;y++)for(let x=0;x<96;x++){
@@ -104,7 +105,7 @@ export function createGameScreens(root,ledger,launch,fit){
       const x=34+i/Math.max(1,r.trace.length-1)*282,y=ftY(Math.min(32,p.alt*3.28084));
       if(i)graph.lineTo(x,y);else graph.moveTo(x,y);
       if(p.boom){graph.fillStyle='#90bd83';graph.fillRect(x,102,3,5);}
-      if(p.gust){graph.fillStyle='#d18e5b';graph.fillRect(x,0,2,8);}
+      if(p.gust){graph.fillStyle='rgba(255,177,61,.38)';graph.fillRect(x-5,0,10,graph.canvas.height);}
     });
     graph.stroke();root.firstChild.append(button('SPACE / RETURN TO HANGAR',()=>hangar()));
   }

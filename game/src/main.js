@@ -67,7 +67,7 @@ function prepare(selected){
   flight=createFlight({strip:world.strip,heightAt:world.heightAt,...effects});
   flight.state.fuel=ledger.state.fuel;hopper=ledger.state.hopper;
   coverage=createCoverage(world.workField,world.river);scene.add(coverage.overlay);
-  plume=createPlume(scene,aircraft.boomNozzles);
+  plume=createPlume(scene,aircraft.boomNozzles,shot==='cover'?{maxSegments:360}:{});
   elapsed=acc=choice=0;lastWarn=-6;trace=[];clearedWire=paused=false;view='chase';input.reset();
 }
 function weather(x,z,t){
@@ -117,12 +117,21 @@ function tick(dt){
 }
 
 function stage(){
-  if(shot==='hangar')return screens.hangar();
+  if(shot==='hangar'){
+    ledger.state.fuel=.88;ledger.state.hopper=.95;
+    return screens.hangar();
+  }
   if(!shot||shot==='title')return screens.title();
   const s=flight.state;
   s.position={x:shot==='debrief'?-190:shot==='cockpit'?25:0,y:shot==='debrief'?1:5.3,z:shot==='debrief'?20:shot==='cockpit'?90:25};
   s.landed=shot==='debrief';s.speed=s.landed?0:34;s.throttle=.7;s.heading=shot==='cover'?-.08:0;
-  elapsed=120;syncAircraft();
+  elapsed=120;
+  if(shot==='cockpit'){
+    s.position.y=37.58;
+    Object.assign(s,{speed:29.85,verticalSpeed:2.6,pitch:.095,roll:.39,throttle:.86,fuel:.41});
+    hopper=.33;choice=2;elapsed=195;
+  }
+  syncAircraft();
   if(shot==='debrief'){
     for(let y=0;y<96;y++)for(let x=0;x<96;x++)coverage.cells[y*96+x]=(y<12&&x<80)||(y>=88&&x>=64)?0:1;
     trace=Array.from({length:90},(_,i)=>({alt:i<70?4+Math.sin(i*.15)+(((i>=22&&i<=27)||(i>=42&&i<=47))?1.2:0):Math.max(0,4-(i-70)*.22),boom:(i>=8&&i<=21)||(i>=28&&i<=41)||(i>=48&&i<=61),gust:i===35||i===58}));
@@ -136,10 +145,14 @@ function stage(){
     const a=aircraft.boomNozzles[0].getWorldPosition(new THREE.Vector3());
     const b=aircraft.boomNozzles.at(-1).getWorldPosition(new THREE.Vector3());
     const centre=a.clone().lerp(b,.5),curve=[];
-    for(let i=0;i<140;i++){
-      const f=i/139,shift=new THREE.Vector3(8*f*f,-5.1*f,37*f);
-      plume.addPuff(a.clone().lerp(b,((i*7)%17)/16).add(shift),f,a.y);
-      if(i%4===0||i===139)curve.push(centre.clone().add(shift));
+    for(let i=0;i<60;i++){
+      const f=i/59,drift=5.5*(1-Math.exp(-10*f))**2;
+      const shift=new THREE.Vector3(drift,-5.55*f,41*f);
+      for(let lane=0;lane<6;lane++){
+        const across=(lane+.5+.18*Math.sin(i*1.7+lane))/6;
+        plume.addPuff(a.clone().lerp(b,across).add(shift),f,a.y);
+      }
+      curve.push(centre.clone().add(shift));
     }
     plume.addCurtain(curve);
   }else{
@@ -187,7 +200,7 @@ function drawPanel(warn){
   const swath=field.world(Math.round(local.x/step)*step,0);
   if(shot){
     const fall=(-1.5+Math.sqrt(2.25+1.4*(p.y-1)))/.7;
-    swath.x=p.x+air.x*fall-(shot==='cover'?3.7:8.4);
+    swath.x=p.x+air.x*fall-(shot==='cover'?5.5:8.4);
   }
   const home=coverage.coveragePercent()>=job.targetCoverage||!hopper;
   const target=home?world.strip.centre:field.centre,dx=target.x-p.x,dz=target.z-p.z;
