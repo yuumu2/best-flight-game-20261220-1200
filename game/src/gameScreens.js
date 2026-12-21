@@ -21,9 +21,10 @@ export function createGameScreens(root,ledger,launch,fit){
     enter('HANGAR');selected=job;
     root.innerHTML=`<section class="hangar-panel"><div class="eyebrow">LAST LIGHT AG SERVICE / OPERATIONS</div>
       <h1>THE HANGAR</h1><p class="balance">AVAILABLE $${state.money} · LICENCE STRIKES ${state.strikes} · FEATS ${state.earned.length}/${feats.length}</p>
+      <p class="balance">12 SORTIES · 4 VALLEYS · 24 FIELDS · 9 REFITS · 24 FEATS</p>
       <h3>CAMPAIGN LEDGER <span>${state.done.length} / ${jobs.length} COMPLETE</span></h3>
       <div class="ledger"></div><p class="assignment"></p>
-      <h3>AIRCRAFT REFITS <span>M-9 FIELDHAND</span></h3><div class="refit-grid"></div><div class="actions"></div></section>`;
+      <h3>AIRCRAFT REFITS <span>${state.owned.length} / ${refits.length} OWNED · M-9 FIELDHAND</span></h3><div class="refit-grid"></div><div class="actions"></div></section>`;
     const panel=root.firstChild,rows=panel.querySelector('.ledger'),actions=panel.querySelector('.actions');
     const go=button('',()=>{enter('FLIGHT');launch(selected);});
     function select(item){
@@ -78,7 +79,7 @@ export function createGameScreens(root,ledger,launch,fit){
       <canvas width="320" height="230"></canvas><p>RED HATCH = MISSED GROUND</p>
       <h3>FEATS EARNED</h3><p>${r.earned?.join(' · ')||'None this flight'}</p></div>
       <div><h3>ALTITUDE / BOOM TRACE</h3><canvas width="320" height="110"></canvas>
-      <p>— ALT · ▪ BOOM · ▪ GUST</p><h3>TOUCHDOWN</h3>
+      <p><span style="color:#d9ba6c">— ALT</span> · <span style="color:#90bd83">▪ BOOM</span> · <span style="color:#d18e5b">▪ GUST</span></p><h3>TOUCHDOWN</h3>
       <p>Sink ${r.sink.toFixed(1)} m/s · Stop ${r.stop.toFixed(0)} m</p>
       <h3>PAY SLIP</h3><p>Contract $${bill.contract}<br>Coverage bonus +$${bill.bonus}
       <br>River penalty −$${bill.penalty}${bill.radio?'<br>Dispatch bonus +$'+bill.radio:''}

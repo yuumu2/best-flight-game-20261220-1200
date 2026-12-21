@@ -11,7 +11,7 @@ export function createPropBlur() {
   gradient.addColorStop(0,'rgba(30,35,31,.65)');gradient.addColorStop(.14,'rgba(40,45,39,.30)');gradient.addColorStop(.65,'rgba(49,54,47,.20)');gradient.addColorStop(1,'rgba(49,54,47,0)');
   ctx.fillStyle=gradient;ctx.fillRect(0,0,256,256);
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
-  const disc=new THREE.Mesh(new THREE.CircleGeometry(DIM.propDiameter/2,64),new THREE.MeshBasicMaterial({map:texture,transparent:true,opacity:.35,side:THREE.DoubleSide,depthWrite:false}));disc.visible=false;return disc;
+  const disc=new THREE.Mesh(new THREE.CircleGeometry(DIM.propDiameter/2,64),new THREE.MeshBasicMaterial({map:texture,transparent:true,opacity:.18,side:THREE.DoubleSide,depthWrite:false}));disc.visible=false;return disc;
 }
 
 export function buildMorrowM9() {

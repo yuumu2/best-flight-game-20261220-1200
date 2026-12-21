@@ -125,8 +125,8 @@ function stage(){
   elapsed=120;syncAircraft();
   if(shot==='debrief'){
     for(let y=0;y<96;y++)for(let x=0;x<96;x++)coverage.cells[y*96+x]=(y<12&&x<80)||(y>=88&&x>=64)?0:1;
-    trace=Array.from({length:90},(_,i)=>({alt:i<70?4+Math.sin(i*.15):Math.max(0,4-(i-70)*.22),boom:i>10&&i<68,gust:i===35||i===58}));
-    screens.debrief(job,{coverage:coverage.coveragePercent(),cells:coverage.cells,trace,sink:1.1,stop:63,riverHits:0});
+    trace=Array.from({length:90},(_,i)=>({alt:i<70?4+Math.sin(i*.15)+(((i>=22&&i<=27)||(i>=42&&i<=47))?1.2:0):Math.max(0,4-(i-70)*.22),boom:(i>=8&&i<=21)||(i>=28&&i<=41)||(i>=48&&i<=61),gust:i===35||i===58}));
+    screens.debrief(job,{coverage:coverage.coveragePercent(),cells:coverage.cells,trace,sink:1.1,stop:63,riverHits:0,earned:['Dry Banks','River Reader']});
     return;
   }
   screens.fly();
